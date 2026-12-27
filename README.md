@@ -135,17 +135,50 @@ your code  ── using PNet.System.Collections.Generic;
 
 ## Naming rule
 
-The extension member name is `p_` + the original member name with **one** leading underscore stripped:
+For a generated member, strip **one** leading underscore if present, then prefix `p_`. These examples are for `List<T>`.
 
 | Original member | Extension |
 |---|---|
 | `_size`        | `p_size` |
 | `_items`       | `p_items` |
 | `_version`     | `p_version` |
-| `s_emptyArray` | `p_s_emptyArray` |
-| `EnsureCapacity` | `p_EnsureCapacity` |
+| `Grow`         | `p_Grow` |
 
-So you don't have to remember whether the BCL author used `_foo`, `s_foo`, or `Foo` — type `p_` and let IntelliSense show you everything.
+Type `list.p_` in IntelliSense or [check an installed wrapper](#check-an-installed-wrapper) to see which names your package declares.
+
+### Check an installed wrapper
+
+In the [restored .NET 10 console app](#install), replace `Program.cs` with this code and run `dotnet run --no-restore`. It works offline and reads only public metadata. C# 14 puts extension declarations on nested types, so scanning static methods alone misses property warnings.
+
+```csharp
+using System;
+using System.Reflection;
+using static System.Reflection.BindingFlags;
+using PNet.System;
+using PNet.System.Collections.Generic;
+
+Show("List<T>", typeof(List_1_PrivateExtensions));
+Show("TimeSpan", typeof(TimeSpan_PrivateExtensions));
+Show("Index", typeof(Index_PrivateExtensions));
+Show("KeyValuePair<TKey,TValue>", typeof(KeyValuePair_2_PrivateExtensions));
+
+static void Show(string receiver, Type container)
+{
+    foreach (var group in container.GetNestedTypes(Public))
+    foreach (var member in group.GetMembers(Public | Instance | DeclaredOnly))
+    {
+        if (!member.Name.StartsWith("p_", StringComparison.Ordinal)) continue;
+        var id = member.GetCustomAttribute<ObsoleteAttribute>()?.DiagnosticId;
+        Console.WriteLine($"{receiver}.{member.Name} {id ?? "-"}");
+    }
+}
+```
+
+Each line shows `receiver.name` and the diagnostic ID (`-` for none). Treat a name as absent only if the lookup completed for that receiver. Even without a warning, [runtime binding](#runtime-compatibility) remains unknown from metadata alone.
+
+- Both 1.0.0 and `main` declare `List<T>.p_size` and omit `List<T>.p_s_emptyArray`. Use `Count` for size and `Array.Empty<T>()` for an empty array.
+- `List<T>.p_items` appears without a warning in both. [#9](https://github.com/marius-bughiu/p.NET/pull/9) fixed the 1.0.0 binding failure on `main`. Prefer the [list indexer](#generic-collection-binding) for elements.
+- `TimeSpan.p_ticks` is declared and can fail on both. [#10](https://github.com/marius-bughiu/p.NET/pull/10) added the [PNET0001 warning](#pnet0001-unreleased) on `main`. Use `Ticks`.
 
 ## Coverage
 
