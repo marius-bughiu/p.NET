@@ -9,7 +9,21 @@
 [![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
 [![Sponsor](https://img.shields.io/github/sponsors/marius-bughiu?logo=githubsponsors&color=ea4aaa)](https://github.com/sponsors/marius-bughiu)
 
+## Install
+
+Try [p.NET 1.0.0](https://www.nuget.org/packages/p.NET/1.0.0) without cloning the repository. Start in an empty directory with the **.NET 10 SDK**. The `net10.0` console template defaults to stable **C# 14**.
+
+```sh
+dotnet new console -f net10.0
+dotnet add package p.NET --version "[1.0.0]"
+dotnet restore --use-lock-file
+```
+
+Replace `Program.cs` with this example. Use the public `Count` for live entries and the two read-only diagnostics to see how the dictionary tracks a removed slot.
+
 ```csharp
+using System;
+using System.Collections.Generic;
 using PNet.System.Collections.Generic;
 
 var map = new Dictionary<string, int> { ["one"] = 1, ["two"] = 2 };
@@ -19,18 +33,23 @@ Console.WriteLine(map.p_count);     // 2 slots, including the removed entry
 Console.WriteLine(map.p_freeCount); // 1 slot available for reuse
 ```
 
-Type `map.p_` in IntelliSense to discover the generated accessors. The package ships compiled wrappers, so your application can call them without looking up members or compiling delegates.
+Run the app. It should print `1`, `2`, and `1` on separate lines.
 
----
+```sh
+dotnet run -c Release --no-restore
+```
 
-## Why p.NET
+If C# 13 reports **CS9260**, remove the `LangVersion` override because extension properties require C# 14.
 
-| You want | Without p.NET | With p.NET |
-|---|---|---|
-| Read a private field | `typeof(T).GetField("…", BindingFlags.NonPublic\|BindingFlags.Instance).GetValue(obj)` | `obj.p_field` |
-| Write a private field | `…field.SetValue(obj, value)` | `obj.p_field = value` |
-| Call a private method | `…method.Invoke(obj, new object[]{ a, b })` | `obj.p_Method(a, b)` |
-| Discoverability | "what was that field called again?" | autocomplete on `obj.p_` |
+NuGet treats `1.0.0` as a minimum and `[1.0.0]` as an exact request. The equivalent `.csproj` entry goes inside an `ItemGroup`.
+
+```xml
+<PackageReference Include="p.NET" Version="[1.0.0]" />
+```
+
+Check for `"requested": "[1.0.0, 1.0.0]"` in `packages.lock.json`. Keep the file and use `dotnet restore --locked-mode` for later restores. A .NET runtime update can still change private targets.
+
+The collection binding fix ([#9](https://github.com/marius-bughiu/p.NET/pull/9)) and PNET0001 warnings ([#10](https://github.com/marius-bughiu/p.NET/pull/10)) are available only in source builds. On 1.0.0, see the public alternatives for [collections](#generic-collection-binding) and [structs](#pnet0001-unreleased).
 
 ## Try a read-only diagnostic
 
@@ -42,25 +61,16 @@ dotnet run --project samples/PNet.Samples.Diagnostics -c Release
 
 The [migration guide](https://github.com/marius-bughiu/p.NET/blob/main/samples/PNet.Samples.Diagnostics/README.md) shows how to replace one reflection call, keep a public fallback and check an upgrade.
 
-## Install
+## Why p.NET
 
-```sh
-dotnet add package p.NET --version 1.0.0
-```
+Type `map.p_` in IntelliSense to discover the generated accessors. The package ships compiled wrappers, so your application can call them without looking up members or compiling delegates.
 
-Or in your `.csproj`:
-
-```xml
-<PackageReference Include="p.NET" Version="1.0.0" />
-```
-
-Then anywhere in your code:
-
-```csharp
-using PNet.System.Collections.Generic;
-```
-
-Target `net10.0`. Pinning the package keeps the generated API stable. A .NET runtime update can still change its private targets.
+| You want | Without p.NET | With p.NET |
+|---|---|---|
+| Read a private field | `typeof(T).GetField("…", BindingFlags.NonPublic\|BindingFlags.Instance).GetValue(obj)` | `obj.p_field` |
+| Write a private field | `…field.SetValue(obj, value)` | `obj.p_field = value` |
+| Call a private method | `…method.Invoke(obj, new object[]{ a, b })` | `obj.p_Method(a, b)` |
+| Discoverability | "what was that field called again?" | autocomplete on `obj.p_` |
 
 ## Runtime compatibility
 
@@ -77,6 +87,10 @@ The [published 1.0.0 package](https://www.nuget.org/packages/p.NET/1.0.0) is bui
 | Same generated DLL | Windows x64 10.0.5 | 9,980 of 9,988 |
 
 See the [affected members](CHANGELOG.md) before upgrading. Use a [current .NET 10 patch](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) and test the members you call on your deployment OS. The 10.0.5 comparison is a historical reference for the SDK in `global.json`.
+
+### Generic collection binding
+
+In NuGet 1.0.0, `List<T>.p_items`, `LinkedListNode<T>.p_item` and `Collection<T>.p_SetItem` can compile but fail to bind at runtime. The [unreleased generator fix](https://github.com/marius-bughiu/p.NET/blob/main/CHANGELOG.md#unreleased) preserves the public extension signatures. On 1.0.0, prefer the public list indexer, node `Value` and collection indexer for these operations.
 
 ### PNET0001 (unreleased)
 
@@ -157,8 +171,6 @@ We deliberately skip a few categories so the library stays compilable everywhere
 - **Members whose signature references types not in your ref-pack** — e.g. an internal field typed as another internal helper. You couldn't name those types from your code anyway.
 - **Pointer / function-pointer / ref-struct receivers**.
 - **Static-class targets** (e.g. `System.Math`) — extension blocks need a receiver; v2.
-
-In NuGet 1.0.0, `List<T>.p_items`, `LinkedListNode<T>.p_item` and `Collection<T>.p_SetItem` can compile but fail to bind at runtime. The [unreleased generator fix](https://github.com/marius-bughiu/p.NET/blob/main/CHANGELOG.md#unreleased) preserves the public extension signatures. On 1.0.0, prefer the public list indexer, node `Value` and collection indexer for these operations.
 
 ## Build from source
 
