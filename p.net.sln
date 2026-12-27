@@ -10,6 +10,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PNet.Tests", "tests\PNet.Te
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PNet.Samples.Basic", "samples\PNet.Samples.Basic\PNet.Samples.Basic.csproj", "{A1A1A1A1-0001-0001-0001-000000000004}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PNet.Compatibility", "tests\PNet.Compatibility\PNet.Compatibility.csproj", "{A1A1A1A1-0001-0001-0001-000000000005}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -32,5 +34,9 @@ Global
 		{A1A1A1A1-0001-0001-0001-000000000004}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{A1A1A1A1-0001-0001-0001-000000000004}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{A1A1A1A1-0001-0001-0001-000000000004}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A1A1A1A1-0001-0001-0001-000000000005}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A1A1A1A1-0001-0001-0001-000000000005}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A1A1A1A1-0001-0001-0001-000000000005}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A1A1A1A1-0001-0001-0001-000000000005}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
