@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "dependencies": {
+    "net10.0": {
+      "p.NET": {
+        "type": "Direct",
+        "requested": "[1.0.0, 1.0.0]",
+        "resolved": "1.0.0",
+        "contentHash": "GNmGwCj57e35teQ4KeIInEQE5lxxgohhBRS47q2116ZQFghO6zy0fhNs/5mGRXD/Ss4nJdErFy3uQp+HjoeuEw=="
+      }
+    }
+  }
+}

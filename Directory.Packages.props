@@ -27,4 +27,8 @@
     <PackageVersion Include="BenchmarkDotNet" Version="0.14.0" />
   </ItemGroup>
 
+  <ItemGroup Label="Published diagnostics sample" Condition="'$(MSBuildProjectName)' == 'PNet.Samples.Diagnostics'">
+    <PackageVersion Include="p.NET" Version="[1.0.0]" />
+  </ItemGroup>
+
 </Project>

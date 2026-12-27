@@ -41,6 +41,10 @@ jobs:
       - name: Restore
         run: dotnet restore p.net.sln
 
+      # Restore the consumer separately so it exercises the published package.
+      - name: Compare reflection and p.NET collection diagnostics
+        run: dotnet run --project samples/PNet.Samples.Diagnostics -c Release
+
       - name: Build
         run: dotnet build p.net.sln -c Release --no-restore
 
