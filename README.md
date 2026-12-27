@@ -143,7 +143,7 @@ We deliberately skip a few categories so the library stays compilable everywhere
 - **Pointer / function-pointer / ref-struct receivers**.
 - **Static-class targets** (e.g. `System.Math`) — extension blocks need a receiver; v2.
 
-A handful of members may also be unreachable due to current `UnsafeAccessor` JIT limitations on certain field shapes (e.g. generic-array fields like `List<T>._items` in .NET 10) — this is a runtime constraint, not a p.NET one.
+In NuGet 1.0.0, `List<T>.p_items`, `LinkedListNode<T>.p_item` and `Collection<T>.p_SetItem` can compile but fail to bind at runtime. The [unreleased generator fix](https://github.com/marius-bughiu/p.NET/blob/main/CHANGELOG.md#unreleased) preserves the public extension signatures. On 1.0.0, prefer the public list indexer, node `Value` and collection indexer for these operations.
 
 ## Build from source
 

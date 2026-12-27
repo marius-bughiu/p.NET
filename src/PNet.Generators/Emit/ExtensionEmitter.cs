@@ -58,6 +58,8 @@ internal static class ExtensionEmitter
             ? ""
             : "<" + string.Join(", ", type.TypeParameterNames) + ">";
         var targetDisplay = "global::" + type.Namespace + "." + type.TypeName + targetGenericArgs;
+        var holder = targetGenericArgs.Length == 0 ? "" : "__Accessors" + targetGenericArgs;
+        var accessorPrefix = holder.Length == 0 ? "" : holder + ".";
 
         // 1. Instance extensions under `extension<T...>(TargetType<T...> @this)` block
         {
@@ -70,26 +72,32 @@ internal static class ExtensionEmitter
             sb.AppendLine("    {");
 
             foreach (var member in instanceMembers)
-                EmitInstanceWrapper(sb, member, targetDisplay);
+                EmitInstanceWrapper(sb, member, accessorPrefix);
 
             sb.AppendLine("    }");
             sb.AppendLine();
         }
 
-        // v1: skip static-member extensions — C# 14 static extension blocks (`extension(T)` with no
-        // parameter name) have compiler restrictions that interact badly with some targets. Revisit later.
-        var emittableMembers = type.Members.Where(m => m.Kind is MemberKind.InstanceField or MemberKind.InstanceMethod).ToList();
+        // UnsafeAccessor matches type parameters and method parameters separately.
+        // Keep receiver parameters on a private type, including their constraints.
+        if (holder.Length != 0)
+        {
+            sb.Append("    private static class ").Append(holder);
+            AppendConstraints(sb, type.TypeParameterConstraints);
+            sb.AppendLine();
+            sb.AppendLine("    {");
+        }
 
-        // Private `extern static` accessors for the wrappers we emitted
-        foreach (var member in emittableMembers)
+        foreach (var member in instanceMembers)
             EmitAccessor(sb, member, type, targetDisplay);
 
+        if (holder.Length != 0) sb.AppendLine("    }");
         sb.AppendLine("}");
     }
 
-    private static void EmitInstanceWrapper(StringBuilder sb, MemberModel member, string targetDisplay)
+    private static void EmitInstanceWrapper(StringBuilder sb, MemberModel member, string accessorPrefix)
     {
-        var accessorName = AccessorName(member);
+        var accessorName = accessorPrefix + AccessorName(member);
 
         if (member.Kind == MemberKind.InstanceField)
         {
@@ -158,19 +166,18 @@ internal static class ExtensionEmitter
             _ => "global::System.Runtime.CompilerServices.UnsafeAccessorKind.Field",
         };
 
+        bool nested = type.TypeParameterNames.Count != 0;
+        if (nested) sb.Append("    ");
         sb.Append("    [global::System.Runtime.CompilerServices.UnsafeAccessor(")
           .Append(kindLiteral).Append(", Name = \"").Append(member.Name).AppendLine("\")]");
 
-        sb.Append("    private static extern ");
+        sb.Append(nested ? "        internal static extern " : "    private static extern ");
 
         switch (member.Kind)
         {
             case MemberKind.InstanceField:
                 sb.Append("ref ").Append(member.ReturnTypeSignature).Append(' ').Append(accessorName);
-                EmitGenericClause(sb, type.TypeParameterNames);
-                sb.Append('(').Append(targetDisplay).Append(" @this)");
-                AppendConstraints(sb, type.TypeParameterConstraints);
-                sb.AppendLine(";");
+                sb.Append('(').Append(targetDisplay).AppendLine(" @this);");
                 break;
 
             case MemberKind.StaticField:
@@ -184,12 +191,10 @@ internal static class ExtensionEmitter
                 {
                     var returnPrefix = member.IsVoidReturn() ? "void" : (member.ReturnsByRef ? "ref " : "") + member.ReturnTypeSignature;
                     sb.Append(returnPrefix).Append(' ').Append(accessorName);
-                    EmitGenericClause(sb, MergeTypeParams(type.TypeParameterNames, member.MethodTypeParameters));
+                    EmitGenericClause(sb, member.MethodTypeParameters);
                     sb.Append('(').Append(targetDisplay).Append(" @this");
                     AppendParams(sb, member, leadingComma: true);
-                    sb.Append(")");
-                    AppendConstraints(sb, type.TypeParameterConstraints);
-                    sb.AppendLine(";");
+                    sb.AppendLine(");");
                 }
                 break;
 
