@@ -12,13 +12,11 @@
 ```csharp
 using PNet.System.Collections.Generic;
 
-var list = new List<int> { 1, 2, 3, 4, 5 };
-list.p_size = 3;                  // mutate the private _size field directly
-                                  // list is now [1, 2, 3], no RemoveAt() needed
-
-var dict = new Dictionary<string, int>(capacity: 1024);
-int[] buckets = dict.p_buckets;   // peek at the private bucket array
-int   version = dict.p_version;   // read the private version counter
+var map = new Dictionary<string, int> { ["one"] = 1, ["two"] = 2 };
+map.Remove("one");
+Console.WriteLine(map.Count);       // 1 live entry
+Console.WriteLine(map.p_count);     // 2 slots, including the removed entry
+Console.WriteLine(map.p_freeCount); // 1 slot available for reuse
 ```
 
 No `FieldInfo`. No `Expression<T>.Compile()`. No `DynamicMethod`. No source generator running on your side. **Just IntelliSense.** Every private/internal field and method of every public BCL type, exposed as a `p_…` extension member that the JIT inlines into a direct field access.
@@ -37,6 +35,16 @@ No `FieldInfo`. No `Expression<T>.Compile()`. No `DynamicMethod`. No source gene
 | AOT-safe | ❌ | ✅ |
 
 The wrapper for `list.p_size` decays at JIT time to literally `mov eax, [rcx + offset]` — byte-identical to a direct field read. There is no delegate, no metadata lookup, no reflection at runtime.
+
+## Try a read-only diagnostic
+
+From a clean clone with the .NET 10 SDK, compare reflection and the published p.NET package as a dictionary removes and reuses a slot.
+
+```sh
+dotnet run --project samples/PNet.Samples.Diagnostics -c Release
+```
+
+The [migration guide](https://github.com/marius-bughiu/p.NET/blob/main/samples/PNet.Samples.Diagnostics/README.md) shows how to replace one reflection call, keep a public fallback and check an upgrade.
 
 ## Install
 
