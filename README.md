@@ -78,6 +78,21 @@ The [published 1.0.0 package](https://www.nuget.org/packages/p.NET/1.0.0) is bui
 
 See the [affected members](CHANGELOG.md) before upgrading. Use a [current .NET 10 patch](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) and test the members you call on your deployment OS. The 10.0.5 comparison is a historical reference for the SDK in `global.json`.
 
+### PNET0001 (unreleased)
+
+These five wrappers throw `BadImageFormatException` on macOS Arm64 .NET 10.0.5, 10.0.10 and 10.0.16, even though their targets exist. The generated accessor passes the struct by value. [UnsafeAccessor requires a `ref` receiver](https://learn.microsoft.com/en-us/dotnet/api/system.runtime.compilerservices.unsafeaccessorattribute?view=net-10.0#remarks). Builds from source now warn at the call site. NuGet 1.0.0 has the same failures without the warning.
+
+| Wrapper | Public alternative |
+|---|---|
+| `TimeSpan.p_ticks` | `Ticks` |
+| `Index.p_value` | `Value` and `IsFromEnd` for the logical position and direction |
+| `Index.p_ToStringFromEnd()` | `ToString()` on a from-end index |
+| `KeyValuePair<TKey,TValue>.p_key` and `.p_value` | `Key` and `Value` |
+
+Build the [compile-only sample](samples/PNet.Samples.Warnings/Warnings.cs) with `dotnet build samples/PNet.Samples.Warnings -c Release`. Expect five warnings and none for the list and node reads. To suppress just this ID in a reproduction, surround the affected lines with `#pragma warning disable PNET0001` and `#pragma warning restore PNET0001`. Suppression leaves the runtime failure unchanged.
+
+Each warning needs a [reproducing test](tests/PNet.Tests/KnownFailureTests.cs). Remove the entry when the call works across supported runtimes. A target missing on just one patch or OS belongs in the compatibility report.
+
 ## How it works
 
 `p.NET` is a *normal* compiled .NET 10 library. It contains nothing but C# 14 [extension members](https://learn.microsoft.com/dotnet/csharp/whats-new/csharp-14) backed by `[UnsafeAccessor]` `extern static` declarations.
