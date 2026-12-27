@@ -6,7 +6,7 @@ Console.WriteLine($"list.Count   (public)  = {list.Count}");
 Console.WriteLine($"list.p_size  (private) = {list.p_size}");
 Console.WriteLine($"list.p_version         = {list.p_version}");
 
-// Mutate private `_size` by-ref — no reflection, no delegates, no allocations.
+// Mutate private `_size` by reference on this disposable sample list.
 list.p_size = 3;
 Console.WriteLine($"after list.p_size = 3  → list.Count = {list.Count}");
 Console.WriteLine($"elements: [{string.Join(", ", list)}]");

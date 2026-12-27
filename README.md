@@ -1,6 +1,6 @@
 # p.NET
 
-> **Every private .NET API. As an extension member. At public-member speed.**
+> **Access supported private .NET members through C# extension members.**
 
 [![NuGet](https://img.shields.io/nuget/v/p.NET.svg?label=NuGet&logo=nuget)](https://www.nuget.org/packages/p.NET)
 [![Downloads](https://img.shields.io/nuget/dt/p.NET.svg?label=Downloads&logo=nuget)](https://www.nuget.org/packages/p.NET)
@@ -19,7 +19,7 @@ Console.WriteLine(map.p_count);     // 2 slots, including the removed entry
 Console.WriteLine(map.p_freeCount); // 1 slot available for reuse
 ```
 
-No `FieldInfo`. No `Expression<T>.Compile()`. No `DynamicMethod`. No source generator running on your side. **Just IntelliSense.** Every private/internal field and method of every public BCL type, exposed as a `p_…` extension member that the JIT inlines into a direct field access.
+Type `map.p_` in IntelliSense to discover the generated accessors. The package ships compiled wrappers, so your application can call them without looking up members or compiling delegates.
 
 ---
 
@@ -30,11 +30,7 @@ No `FieldInfo`. No `Expression<T>.Compile()`. No `DynamicMethod`. No source gene
 | Read a private field | `typeof(T).GetField("…", BindingFlags.NonPublic\|BindingFlags.Instance).GetValue(obj)` | `obj.p_field` |
 | Write a private field | `…field.SetValue(obj, value)` | `obj.p_field = value` |
 | Call a private method | `…method.Invoke(obj, new object[]{ a, b })` | `obj.p_Method(a, b)` |
-| Cost per access | ~30 ns + boxing + alloc | **0 ns**, no alloc, JIT-inlined |
 | Discoverability | "what was that field called again?" | autocomplete on `obj.p_` |
-| AOT-safe | ❌ | ✅ |
-
-The wrapper for `list.p_size` decays at JIT time to literally `mov eax, [rcx + offset]` — byte-identical to a direct field read. There is no delegate, no metadata lookup, no reflection at runtime.
 
 ## Try a read-only diagnostic
 
@@ -102,7 +98,7 @@ your code  ── using PNet.System.Collections.Generic;
             PNet.dll (pre-built, in NuGet)
                      │  extension members → extern UnsafeAccessor
                      ▼
-            JIT inlines to direct ldfld / call
+            runtime binds the requested target
                      │
                      ▼
             actual private member of List<T>
@@ -128,15 +124,15 @@ The generator scans the .NET 10 base class library. The shipped `PNet.dll` inclu
 
 ## Performance
 
-| Access path | Per-call | Allocations | Inlineable |
-|---|---|---|---|
-| `FieldInfo.GetValue` | ~30 ns + boxing | ~24 B (boxed value type) | ❌ |
-| Cached `Expression<T>.Compile()` | ~2 ns delegate dispatch | per-call boxing for value types | ❌ |
-| Cached `DynamicMethod` delegate | ~2 ns delegate dispatch | none | ❌ |
-| **`p.NET` extension member** | **0 ns** — direct `ldfld`/`call` | **none** | ✅ |
-| Hand-written direct access (public) | 0 ns | none | ✅ |
+In a [BenchmarkDotNet ShortRun on Apple M4, macOS 27.0.1 and .NET 10.0.10](https://github.com/marius-bughiu/p.NET/blob/main/benchmarks/results/memorystream.md), reading a stream position through `p_position`, the public property or a cached typed delegate measured **0 B of managed allocation per element**. The cached `FieldInfo.GetValue` path measured **24 B** per element from boxing the integer.
 
-p.NET extensions are AOT- and trim-safe. There is no reflection, no dynamic IL emission, nothing the linker has to keep alive.
+The report includes timing errors for all 12 read, write and method cases. The timings are averages across batches. Near-zero differences are below the resolution of this short run for individual calls. Inlining and allocation behavior can vary by target and runtime.
+
+Run the [suite](https://github.com/marius-bughiu/p.NET/blob/main/benchmarks/README.md) from the root of a clean clone with the .NET 10 SDK.
+
+```sh
+dotnet run --project benchmarks/PNet.Benchmarks -c Release
+```
 
 ## What's NOT generated (yet)
 
@@ -189,8 +185,6 @@ samples/
 ## Safety
 
 It's called **p.NET** for a reason. Touching another assembly's private state will break in undocumented ways across BCL versions. Don't ship this in code paths whose correctness depends on a specific runtime build.
-
-If you're going to break the rules, you might as well do it at the speed of a direct field access.
 
 ## Sponsor
 

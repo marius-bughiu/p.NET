@@ -14,8 +14,8 @@
 
     <IsPackable>true</IsPackable>
     <PackageId>p.NET</PackageId>
-    <Title>p.NET — Private .NET APIs at public-member speed</Title>
-    <Description>Access every private .NET API as an extension member. Import PNet.System.Collections.Generic and just use list.p_size, dict.p_count, dict.p_buckets, etc. Zero reflection, zero allocations, zero overhead — extension members are generated at build time and emit direct UnsafeAccessor calls. AOT- and trim-compatible.</Description>
+    <Title>p.NET — C# extension members for .NET internals</Title>
+    <Description>Access supported private .NET fields and methods through precompiled C# extension members backed by UnsafeAccessor. Import PNet.System.Collections.Generic to use list.p_size or dict.p_count. Test the members you use when updating the runtime.</Description>
     <!-- NU5128: multi-tfm package with no dependencies — safe to ignore.
          SYSLIB0011 (BinaryFormatter), SYSLIB5006 (post-quantum-crypto preview): we deliberately
          expose every private member of every public BCL type, including types behind these
