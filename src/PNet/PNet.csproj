@@ -40,12 +40,13 @@
   </ItemGroup>
 
   <PropertyGroup Label="Generator configuration">
-    <!-- Generator scans every namespace in every runtime DLL by default.
-         Set PNetTargetNamespaces to a semicolon-separated list to scope down. -->
+    <!-- PNetTargetNamespaces is a semicolon-separated list (empty scans all).
+         Editorconfig values occupy one line and Roslyn treats ';' as a comment. -->
+    <PNetTargetNamespacesForGenerator>$(PNetTargetNamespaces.Replace(';', '|').Replace('&#xD;', ' ').Replace('&#xA;', ' '))</PNetTargetNamespacesForGenerator>
   </PropertyGroup>
 
   <ItemGroup>
-    <CompilerVisibleProperty Include="PNetTargetNamespaces" />
+    <CompilerVisibleProperty Include="PNetTargetNamespacesForGenerator" />
   </ItemGroup>
 
 </Project>

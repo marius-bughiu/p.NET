@@ -182,6 +182,16 @@ dotnet test tests/PNet.Tests
 dotnet run --project samples/PNet.Samples.Basic
 ```
 
+To build the library for specific namespaces, set `PNetTargetNamespaces` to a semicolon-separated list. Use `%3B` for the separator on the command line.
+
+```sh
+dotnet build src/PNet -p:PNetTargetNamespaces=System.Collections.Generic%3BSystem.IO
+```
+
+The generator trims entries and ignores duplicates and blanks. An empty list selects all namespaces. Find `PNet._Summary.g.cs` under `src/PNet/obj/generated` for the requested namespaces and emitted container and wrapper counts, including requests with zero matches.
+
+Run `dotnet run --file tests/NamespaceFilters.cs` to check the summaries against compiled DLLs and compare both namespace orders with the union of the two single builds.
+
 ### Review a compatibility change
 
 CI checks every generated target on the build runtime. On Windows it compares the same Release DLL against both the latest stable .NET 10 patch and 10.0.5. The [manifest](compatibility/windows.txt) groups each receiver's accessor targets and public implementation signatures. Property getters appear as `get_p_…`. The [historical differences](compatibility/windows-10.0.5-missing.txt) must match exactly.
