@@ -26,6 +26,14 @@ public class CompatibilityTests
     }
 
     [Fact]
+    public void Missing_target_in_a_generic_holder_is_still_reported()
+    {
+        var surface = AccessorSurface.Inspect([typeof(BrokenGeneric)]);
+        Assert.Equal(1, surface.Targets);
+        Assert.Contains("Field _removed<T>():T&", Assert.Single(surface.Missing));
+    }
+
+    [Fact]
     public void Manifest_is_order_independent_and_reports_removed_or_changed_public_signatures()
     {
         var surface = AccessorSurface.Inspect([typeof(Broken), typeof(Wrappers)]);
@@ -67,6 +75,17 @@ public class CompatibilityTests
 
         [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "Read")]
         private static extern int Method(Fixture receiver, int key);
+    }
+
+    private sealed class GenericFixture<T> { }
+
+    private static class BrokenGeneric
+    {
+        private static class Holder<T>
+        {
+            [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_removed")]
+            internal static extern ref T Field(GenericFixture<T> receiver);
+        }
     }
 
     private static class Wrappers

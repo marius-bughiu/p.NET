@@ -16,7 +16,12 @@ internal sealed record AccessorSurface(string[] Manifest, string[] Missing, int 
         int targets = 0;
         foreach (var type in extensions)
         {
-            foreach (var method in type.GetMethods(Declared | BindingFlags.Static))
+            // Attribute-bearing stubs can live inside a generic holder. Keep their
+            // targets in the public extension's section alongside its wrappers.
+            var nested = type.GetNestedTypes(BindingFlags.NonPublic)
+                .SelectMany(t => t.GetMethods(Declared | BindingFlags.Static))
+                .Where(m => m.IsDefined(typeof(UnsafeAccessorAttribute)));
+            foreach (var method in type.GetMethods(Declared | BindingFlags.Static).Concat(nested))
             {
                 var attribute = method.GetCustomAttribute<UnsafeAccessorAttribute>();
                 if (attribute is null && !method.IsPublic) continue;
@@ -80,7 +85,8 @@ internal sealed record AccessorSurface(string[] Manifest, string[] Missing, int 
         static string Parameter(ParameterInfo p) =>
             (p.IsOut ? "out " : p.IsIn ? "in " : "") + p.ParameterType + " " + p.Name;
 
-        string generic = method.IsGenericMethod ? "<" + string.Join(",", method.GetGenericArguments().Select(Generic)) + ">" : "";
+        var arguments = method.DeclaringType!.GetGenericArguments().Concat(method.GetGenericArguments()).ToArray();
+        string generic = arguments.Length > 0 ? "<" + string.Join(",", arguments.Select(Generic)) + ">" : "";
         return generic + "(" + string.Join(",", parameters.Select(Parameter)) + "):" + method.ReturnType;
     }
 

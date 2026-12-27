@@ -2,7 +2,11 @@
 
 ## Unreleased
 
-The compatibility check now compares the Windows release surface and the runtime members each accessor targets. The first baseline uses Windows x64 .NET 10.0.16 metadata. This records changes introduced by runtime servicing. The generator and the published 1.0.0 package are unchanged.
+The compatibility check now compares the Windows release surface and the runtime members each accessor targets. The first baseline uses Windows x64 .NET 10.0.16 metadata. This records changes introduced by runtime servicing. The published 1.0.0 package is unchanged.
+
+### Generic collection binding
+
+The generator now keeps receiver type parameters on a private accessor type, as required by the [runtime's generic binding rules](https://learn.microsoft.com/en-us/dotnet/api/system.runtime.compilerservices.unsafeaccessorattribute?view=net-10.0#remarks). This fixes `MissingFieldException` for `LinkedListNode<T>.p_item` and `List<T>.p_items` and `MissingMethodException` for `Collection<T>.p_SetItem` without changing the public wrappers. The compatibility report continues to include these targets. Execution tests cover both value and reference elements.
 
 ### Breaking differences from 1.0.0 on Windows
 
