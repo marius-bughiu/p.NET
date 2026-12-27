@@ -1,0 +1,8 @@
+Microsoft.Win32.SafeHandles.SafeNCryptHandle :: Field _ownershipLock():System.Threading.Lock&
+System.Formats.Tar.TarEntry :: Method GetDestinationAndLinkPaths(System.String destinationDirectoryPath):System.ValueTuple`3[System.String,System.String,System.Boolean]
+System.IO.Enumeration.FileSystemEnumerable`1[TResult] :: Field _expression<TResult>():System.String&
+System.IO.Enumeration.FileSystemEnumerator`1[TResult] :: Field _expression<TResult>():System.String&
+System.IO.Enumeration.FileSystemEnumerator`1[TResult] :: Field _isFirstGetData<TResult>():System.Boolean&
+System.Net.Sockets.SocketAsyncEventArgs :: Field _socketAddressBufferSize():System.Int32&
+System.Net.Sockets.SocketAsyncEventArgs :: Method CompleteSendPacketsOperation():System.Void
+System.Net.Sockets.SocketAsyncEventArgs :: Method FreeSendPacketsPins():System.Void

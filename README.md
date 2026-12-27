@@ -41,13 +41,13 @@ The wrapper for `list.p_size` decays at JIT time to literally `mov eax, [rcx + o
 ## Install
 
 ```sh
-dotnet add package p.NET
+dotnet add package p.NET --version 1.0.0
 ```
 
 Or in your `.csproj`:
 
 ```xml
-<PackageReference Include="p.NET" Version="*" />
+<PackageReference Include="p.NET" Version="1.0.0" />
 ```
 
 Then anywhere in your code:
@@ -56,7 +56,23 @@ Then anywhere in your code:
 using PNet.System.Collections.Generic;
 ```
 
-That's the whole installation. **Target framework: net10.0.**
+Target `net10.0`. Pinning the package keeps the generated API stable. A .NET runtime update can still change its private targets.
+
+## Runtime compatibility
+
+The [published 1.0.0 package](https://www.nuget.org/packages/p.NET/1.0.0) is built on Windows. The generator reads the build machine's runtime, so a local build can expose a different API. These checks compare names and signatures in the compiled DLL with implementation metadata. A match does not guarantee JIT binding or unchanged behavior.
+
+| Library | Runtime checked | Matching targets |
+|---|---|---|
+| NuGet 1.0.0 | Windows x64 10.0.5 | 9,986 of 9,986 |
+| NuGet 1.0.0 | Windows x64 10.0.16 | 9,980 of 9,986 |
+| NuGet 1.0.0 | macOS Arm64 10.0.10 | 9,528 of 9,986 |
+| NuGet 1.0.0 | macOS Arm64 10.0.16 | 9,523 of 9,986 |
+| Source generated from macOS Arm64 10.0.16 | macOS Arm64 10.0.16 | 9,650 of 9,650 |
+| Source generated from Windows x64 10.0.16 | Windows x64 10.0.16 | 9,988 of 9,988 |
+| Same generated DLL | Windows x64 10.0.5 | 9,980 of 9,988 |
+
+See the [affected members](CHANGELOG.md) before upgrading. Use a [current .NET 10 patch](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) and test the members you call on your deployment OS. The 10.0.5 comparison is a historical reference for the SDK in `global.json`.
 
 ## How it works
 
@@ -100,9 +116,7 @@ So you don't have to remember whether the BCL author used `_foo`, `s_foo`, or `F
 
 ## Coverage
 
-**Every public type with non-public members across the entire .NET 10 BCL.**
-
-The shipped `PNet.dll` carries ~1,600 generated types across ~110 namespaces — `System`, `System.Buffers`, `System.Collections.*`, `System.IO`, `System.Net.*`, `System.Reflection`, `System.Runtime.*`, `System.Security.Cryptography`, `System.Text`, `System.Threading.*`, `Microsoft.Win32`, even `Microsoft.VisualBasic`. Anything `using PNet.<X>;` could plausibly resolve, it does. New BCL types in future .NET releases automatically light up `p_*` members on the next p.NET version.
+The generator scans the .NET 10 base class library. The shipped `PNet.dll` includes extensions across more than 100 namespaces, including `System.Collections.*`, `System.IO`, `System.Net.*`, `System.Text`, `System.Threading.*` and `Microsoft.VisualBasic`. Coverage varies by platform. For example, the Windows build exposes `Microsoft.Win32.RegistryKey` internals absent from the macOS implementation.
 
 ## Performance
 
@@ -136,6 +150,19 @@ dotnet build p.net.sln
 dotnet test tests/PNet.Tests
 dotnet run --project samples/PNet.Samples.Basic
 ```
+
+### Review a compatibility change
+
+CI checks every generated target on the build runtime. On Windows it compares the same Release DLL against both the latest stable .NET 10 patch and 10.0.5. The [manifest](compatibility/windows.txt) groups each receiver's accessor targets and public implementation signatures. Property getters appear as `get_p_…`. The [historical differences](compatibility/windows-10.0.5-missing.txt) must match exactly.
+
+After building the solution in Release on Windows, run the comparison locally.
+
+```sh
+dotnet build p.net.sln -c Release
+dotnet tests/PNet.Compatibility/bin/Release/net10.0/PNet.Compatibility.dll check src/PNet/bin/Release/net10.0/PNet.dll compatibility/windows.txt
+```
+
+For an intentional API change, replace `check` with `write` to regenerate the manifest. Review the diff against the previous release, explain each removal or signature change in `CHANGELOG.md` and submit both for approval together. CI requires release notes for baseline changes. Keep the historical list limited to exact, reviewed signatures.
 
 ## Repo layout
 
