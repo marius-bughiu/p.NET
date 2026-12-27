@@ -8,6 +8,9 @@ namespace PNet.Generators.Emit;
 internal static class ExtensionEmitter
 {
     private const string Inlining = "[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]";
+    private const string StructReceiverWarning =
+        "[global::System.Obsolete(\"This wrapper passes a struct by value, but UnsafeAccessor requires ref. " +
+        "It throws BadImageFormatException on .NET 10.0.5, 10.0.10 and 10.0.16.\", DiagnosticId = \"PNET0001\")]";
 
     public static string Emit(string targetNamespace, IReadOnlyList<TypeModel> types)
     {
@@ -72,7 +75,12 @@ internal static class ExtensionEmitter
             sb.AppendLine("    {");
 
             foreach (var member in instanceMembers)
+            {
+                if (HasKnownBindingFailure(type, member))
+                    sb.Append("        ").AppendLine(StructReceiverWarning);
+
                 EmitInstanceWrapper(sb, member, accessorPrefix);
+            }
 
             sb.AppendLine("    }");
             sb.AppendLine();
@@ -94,6 +102,17 @@ internal static class ExtensionEmitter
         if (holder.Length != 0) sb.AppendLine("    }");
         sb.AppendLine("}");
     }
+
+    // Keep this list in sync with KnownFailureTests. A runtime-specific missing
+    // target in the compatibility report is insufficient evidence for a warning.
+    private static bool HasKnownBindingFailure(TypeModel type, MemberModel member) =>
+        member.Parameters.Count == 0 &&
+        (type.Namespace, type.TypeName, type.ArityCount, member.Kind, member.Name, member.ReturnTypeSignature) is
+            ("System", "TimeSpan", 0, MemberKind.InstanceField, "_ticks", "global::System.Int64") or
+            ("System", "Index", 0, MemberKind.InstanceField, "_value", "global::System.Int32") or
+            ("System", "Index", 0, MemberKind.InstanceMethod, "ToStringFromEnd", "global::System.String") or
+            ("System.Collections.Generic", "KeyValuePair", 2, MemberKind.InstanceField, "key", "TKey") or
+            ("System.Collections.Generic", "KeyValuePair", 2, MemberKind.InstanceField, "value", "TValue");
 
     private static void EmitInstanceWrapper(StringBuilder sb, MemberModel member, string accessorPrefix)
     {
