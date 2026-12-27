@@ -19,7 +19,6 @@ public class NamespaceCoverageTests
     [InlineData("Microsoft.VisualBasic")]
     [InlineData("Microsoft.VisualBasic.CompilerServices")]
     [InlineData("Microsoft.VisualBasic.FileIO")]
-    [InlineData("Microsoft.Win32")]
     [InlineData("Microsoft.Win32.SafeHandles")]
     [InlineData("System")]
     [InlineData("System.Buffers")]
@@ -140,6 +139,14 @@ public class NamespaceCoverageTests
 
         anyExtensionMember.Should().BeTrue(
             "namespace {0} should expose at least one `p_*` extension member", fullNamespace);
+    }
+
+    [Fact]
+    public void Windows_build_exposes_registry_extensions()
+    {
+        // The non-Windows RegistryKey stub has no eligible private members.
+        if (OperatingSystem.IsWindows())
+            Generated_namespace_is_populated_in_PNet_assembly("Microsoft.Win32");
     }
 
     private static bool HasAnyPMember(global::System.Type type)

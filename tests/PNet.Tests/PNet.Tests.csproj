@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\PNet\PNet.csproj" />
+    <ProjectReference Include="..\PNet.Compatibility\PNet.Compatibility.csproj" />
   </ItemGroup>
 
 </Project>
