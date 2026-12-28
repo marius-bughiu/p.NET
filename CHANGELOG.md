@@ -4,9 +4,13 @@
 
 The compatibility check now compares the Windows release surface and the runtime members each accessor targets. The first baseline uses Windows x64 .NET 10.0.16 metadata. This records changes introduced by runtime servicing. The published 1.0.0 package is unchanged.
 
-### Compiler warning for five failing wrappers
+### Index formatting
 
-Recompiling calls to `TimeSpan.p_ticks`, `Index.p_value`, `Index.p_ToStringFromEnd()`, `KeyValuePair<TKey,TValue>.p_key` or `.p_value` now produces [PNET0001](README.md#pnet0001-unreleased). Builds that treat warnings as errors can fail. The warning flags the existing struct binding failure. The signatures and runtime behavior are unchanged.
+In 1.0.0, `Index.FromEnd(3).p_ToStringFromEnd()` throws `BadImageFormatException`. It now returns `^3` and no longer triggers the PNET0001 warning added in source builds. Only the private method accessor takes the receiver by `ref`. The public extension still takes `Index` by value, so existing callers can use the updated DLL without recompiling.
+
+### Compiler warning for four failing field wrappers
+
+Recompiling calls to `TimeSpan.p_ticks`, `Index.p_value`, `KeyValuePair<TKey,TValue>.p_key` or `.p_value` now produces [PNET0001](README.md#pnet0001-unreleased). Builds that treat warnings as errors can fail. The warning flags the existing struct binding failure. The field signatures and runtime behavior are unchanged.
 
 ### Generic collection binding
 
