@@ -11,6 +11,8 @@
 
 ## Install
 
+For a multi-target library, [add p.NET only to the .NET 10 target](#multi-target-libraries).
+
 Try [p.NET 1.0.0](https://www.nuget.org/packages/p.NET/1.0.0) without cloning the repository. Start in an empty directory with the **.NET 10 SDK**. The `net10.0` console template defaults to stable **C# 14**.
 
 ```sh
@@ -50,6 +52,75 @@ NuGet treats `1.0.0` as a minimum and `[1.0.0]` as an exact request. The equival
 Check for `"requested": "[1.0.0, 1.0.0]"` in `packages.lock.json`. Keep the file and use `dotnet restore --locked-mode` for later restores. A .NET runtime update can still change private targets.
 
 The [collection binding fix](#generic-collection-binding), [Index formatting fix](#index-formatting) and [PNET0001 warnings](#pnet0001-unreleased) are available only in source builds. See those sections for public alternatives on 1.0.0.
+
+### Multi-target libraries
+
+p.NET 1.0.0 targets only `net10.0`. For a library with `<TargetFrameworks>netstandard2.0;net10.0</TargetFrameworks>`, run this in the project directory with the .NET 10 SDK.
+
+```sh
+dotnet add package p.NET --version "[1.0.0]" --framework net10.0
+```
+
+Check the output. Without `--framework`, the command can report **NU1202** for `netstandard2.0` and still exit successfully.
+
+The command handles both layouts below. If you edit the files by hand, put the matching groups inside `<Project>`.
+
+**Ordinary package management** keeps the version on the conditional reference in the `.csproj`.
+
+```xml
+<ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+  <PackageReference Include="p.NET" Version="[1.0.0]" />
+</ItemGroup>
+```
+
+With **Central Package Management** enabled, keep the condition in the `.csproj` and add or reuse a single pin in `Directory.Packages.props`.
+
+```xml
+<!-- .csproj -->
+<ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
+  <PackageReference Include="p.NET" />
+</ItemGroup>
+```
+
+```xml
+<!-- Directory.Packages.props -->
+<ItemGroup>
+  <PackageVersion Include="p.NET" Version="[1.0.0]" />
+</ItemGroup>
+```
+
+Guard the import and the private read with `NET10_0`. Both targets use the public `Count` and expose the same signature.
+
+```csharp
+using System.Collections.Generic;
+#if NET10_0
+using PNet.System.Collections.Generic;
+#endif
+
+public static class DictionaryDiagnostics
+{
+    public static (int LiveEntries, int? ReusableSlots) Read(Dictionary<string, int> map)
+    {
+#if NET10_0
+        return (map.Count, map.p_freeCount);
+#else
+        return (map.Count, null);
+#endif
+    }
+}
+```
+
+Lock the dependencies and build both targets.
+
+```sh
+dotnet restore --use-lock-file
+dotnet restore --locked-mode
+dotnet build -c Release --no-restore -m:1 -p:TreatWarningsAsErrors=true
+```
+
+In `packages.lock.json`, only `net10.0` should request p.NET at `[1.0.0, 1.0.0]`.
+
+After adding two entries and removing one, `DictionaryDiagnostics.Read(map)` returns `(1, null)` on `netstandard2.0`. The `null` means the number of reusable slots is unknown. Zero would mean no slots are available for reuse.
 
 ## Try a read-only diagnostic
 
