@@ -8,9 +8,10 @@ namespace PNet.Generators.Emit;
 internal static class ExtensionEmitter
 {
     private const string Inlining = "[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]";
-    private const string StructReceiverWarning =
+
+    private static string StructReceiverWarning(string suggestion) =>
         "[global::System.Obsolete(\"This wrapper passes a struct by value, but UnsafeAccessor requires ref. " +
-        "It throws BadImageFormatException on .NET 10.0.5, 10.0.10 and 10.0.16.\", DiagnosticId = \"PNET0001\")]";
+        $"It throws BadImageFormatException on .NET 10.0.5, 10.0.10 and 10.0.16. {suggestion}\", DiagnosticId = \"PNET0001\")]";
 
     public static (string Source, int WrapperCount) Emit(TypeModel type)
     {
@@ -70,8 +71,8 @@ internal static class ExtensionEmitter
 
             foreach (var member in instanceMembers)
             {
-                if (HasKnownBindingFailure(type, member))
-                    sb.Append("        ").AppendLine(StructReceiverWarning);
+                if (KnownBindingFailureSuggestion(type, member) is { } suggestion)
+                    sb.Append("        ").AppendLine(StructReceiverWarning(suggestion));
 
                 EmitInstanceWrapper(sb, member, type, accessorPrefix);
             }
@@ -99,13 +100,23 @@ internal static class ExtensionEmitter
 
     // Keep this list in sync with KnownFailureTests. A runtime-specific missing
     // target in the compatibility report is insufficient evidence for a warning.
-    private static bool HasKnownBindingFailure(TypeModel type, MemberModel member) =>
-        member.Parameters.Count == 0 &&
-        (type.Namespace, type.TypeName, type.ArityCount, member.Kind, member.Name, member.ReturnTypeSignature) is
-            ("System", "TimeSpan", 0, MemberKind.InstanceField, "_ticks", "global::System.Int64") or
-            ("System", "Index", 0, MemberKind.InstanceField, "_value", "global::System.Int32") or
-            ("System.Collections.Generic", "KeyValuePair", 2, MemberKind.InstanceField, "key", "TKey") or
-            ("System.Collections.Generic", "KeyValuePair", 2, MemberKind.InstanceField, "value", "TValue");
+    private static string? KnownBindingFailureSuggestion(TypeModel type, MemberModel member)
+    {
+        if (member.Parameters.Count != 0) return null;
+
+        return (type.Namespace, type.TypeName, type.ArityCount, member.Kind, member.Name, member.ReturnTypeSignature) switch
+        {
+            ("System", "TimeSpan", 0, MemberKind.InstanceField, "_ticks", "global::System.Int64") =>
+                "Read TimeSpan.Ticks as `duration.Ticks`.",
+            ("System", "Index", 0, MemberKind.InstanceField, "_value", "global::System.Int32") =>
+                "Read Index.Value and Index.IsFromEnd as `(index.Value, index.IsFromEnd)` for the logical position and direction.",
+            ("System.Collections.Generic", "KeyValuePair", 2, MemberKind.InstanceField, "key", "TKey") =>
+                "Read KeyValuePair.Key as `pair.Key`.",
+            ("System.Collections.Generic", "KeyValuePair", 2, MemberKind.InstanceField, "value", "TValue") =>
+                "Read KeyValuePair.Value as `pair.Value`.",
+            _ => null
+        };
+    }
 
     // This method can borrow the wrapper's copy. A ref-returning field cannot
     // safely return a reference to that copy.

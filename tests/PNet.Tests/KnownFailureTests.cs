@@ -32,6 +32,24 @@ public class KnownFailureTests
     }
 #pragma warning restore PNET0001
 
+    [Theory]
+    [InlineData(typeof(TimeSpan_PrivateExtensions), "p_ticks", "Read TimeSpan.Ticks as `duration.Ticks`.")]
+    [InlineData(typeof(Index_PrivateExtensions), "p_value",
+        "Read Index.Value and Index.IsFromEnd as `(index.Value, index.IsFromEnd)` for the logical position and direction.")]
+    [InlineData(typeof(KeyValuePair_2_PrivateExtensions), "p_key", "Read KeyValuePair.Key as `pair.Key`.")]
+    [InlineData(typeof(KeyValuePair_2_PrivateExtensions), "p_value", "Read KeyValuePair.Value as `pair.Value`.")]
+    public void Warning_suggests_the_matching_public_read(Type extensions, string member, string suggestion)
+    {
+        var property = Assert.Single(extensions.GetNestedTypes().SelectMany(t => t.GetProperties()),
+            p => p.Name == member);
+        var warning = property.GetCustomAttribute<ObsoleteAttribute>();
+        Assert.NotNull(warning);
+        Assert.Equal("PNET0001", warning.DiagnosticId);
+        Assert.False(warning.IsError);
+        Assert.Equal("This wrapper passes a struct by value, but UnsafeAccessor requires ref. " +
+            "It throws BadImageFormatException on .NET 10.0.5, 10.0.10 and 10.0.16. " + suggestion, warning.Message);
+    }
+
     [Fact]
     public void Only_reviewed_extension_members_warn()
     {
