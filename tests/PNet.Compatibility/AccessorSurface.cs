@@ -32,6 +32,13 @@ internal sealed record AccessorSurface(string[] Manifest, string[] Missing, int 
                 if (parameters.Length == 0)
                     throw new InvalidOperationException($"Expected a receiver for {type.FullName}.{method.Name}.");
                 var receiver = parameters[0].ParameterType;
+                // A private method stub takes a struct by ref. Its target lives
+                // on the struct itself. Keep public receiver signatures verbatim.
+                if (attribute?.Kind == UnsafeAccessorKind.Method && !method.IsPublic &&
+                    receiver.IsByRef && !parameters[0].IsIn && !parameters[0].IsOut &&
+                    receiver.GetElementType() is { IsValueType: true } valueType)
+                    receiver = valueType;
+
                 var section = $"[{type.FullName} -> {receiver}]";
                 if (!sections.TryGetValue(section, out var rows))
                     sections.Add(section, rows = []);

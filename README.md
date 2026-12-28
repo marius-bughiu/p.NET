@@ -49,7 +49,7 @@ NuGet treats `1.0.0` as a minimum and `[1.0.0]` as an exact request. The equival
 
 Check for `"requested": "[1.0.0, 1.0.0]"` in `packages.lock.json`. Keep the file and use `dotnet restore --locked-mode` for later restores. A .NET runtime update can still change private targets.
 
-The collection binding fix ([#9](https://github.com/marius-bughiu/p.NET/pull/9)) and PNET0001 warnings ([#10](https://github.com/marius-bughiu/p.NET/pull/10)) are available only in source builds. On 1.0.0, see the public alternatives for [collections](#generic-collection-binding) and [structs](#pnet0001-unreleased).
+The [collection binding fix](#generic-collection-binding), [Index formatting fix](#index-formatting) and [PNET0001 warnings](#pnet0001-unreleased) are available only in source builds. See those sections for public alternatives on 1.0.0.
 
 ## Try a read-only diagnostic
 
@@ -92,18 +92,21 @@ See the [affected members](CHANGELOG.md) before upgrading. Use a [current .NET 1
 
 In NuGet 1.0.0, `List<T>.p_items`, `LinkedListNode<T>.p_item` and `Collection<T>.p_SetItem` can compile but fail to bind at runtime. The [unreleased generator fix](https://github.com/marius-bughiu/p.NET/blob/main/CHANGELOG.md#unreleased) preserves the public extension signatures. On 1.0.0, prefer the public list indexer, node `Value` and collection indexer for these operations.
 
+### Index formatting
+
+On NuGet 1.0.0, `Index.FromEnd(3).p_ToStringFromEnd()` throws `BadImageFormatException` without a compiler warning. Use `Index.FromEnd(3).ToString()` to get `^3`. In source builds the extension now returns `^3` without PNET0001. It still takes the index by value and passes its local copy by `ref` to the private method accessor.
+
 ### PNET0001 (unreleased)
 
-These five wrappers throw `BadImageFormatException` on macOS Arm64 .NET 10.0.5, 10.0.10 and 10.0.16, even though their targets exist. The generated accessor passes the struct by value. [UnsafeAccessor requires a `ref` receiver](https://learn.microsoft.com/en-us/dotnet/api/system.runtime.compilerservices.unsafeaccessorattribute?view=net-10.0#remarks). Builds from source now warn at the call site. NuGet 1.0.0 has the same failures without the warning.
+These four field wrappers throw `BadImageFormatException` on macOS Arm64 .NET 10.0.5, 10.0.10 and 10.0.16, even though their targets exist. The generated accessor passes the struct by value. [UnsafeAccessor requires a `ref` receiver](https://learn.microsoft.com/en-us/dotnet/api/system.runtime.compilerservices.unsafeaccessorattribute?view=net-10.0#remarks). Returning a reference to a field of the wrapper's local copy would be unsafe. Builds from source warn at the call site. NuGet 1.0.0 has the same failures without the warning.
 
 | Wrapper | Public alternative |
 |---|---|
 | `TimeSpan.p_ticks` | `Ticks` |
 | `Index.p_value` | `Value` and `IsFromEnd` for the logical position and direction |
-| `Index.p_ToStringFromEnd()` | `ToString()` on a from-end index |
 | `KeyValuePair<TKey,TValue>.p_key` and `.p_value` | `Key` and `Value` |
 
-Build the [compile-only sample](samples/PNet.Samples.Warnings/Warnings.cs) with `dotnet build samples/PNet.Samples.Warnings -c Release`. Expect five warnings and none for the list and node reads. To suppress just this ID in a reproduction, surround the affected lines with `#pragma warning disable PNET0001` and `#pragma warning restore PNET0001`. Suppression leaves the runtime failure unchanged.
+Build the [compile-only sample](samples/PNet.Samples.Warnings/Warnings.cs) with `dotnet build samples/PNet.Samples.Warnings -c Release`. Expect four PNET0001 warnings and none for index formatting or the list and node reads. To suppress just this ID in a reproduction, surround the affected lines with `#pragma warning disable PNET0001` and `#pragma warning restore PNET0001`. Suppression leaves the runtime failure unchanged.
 
 Each warning needs a [reproducing test](tests/PNet.Tests/KnownFailureTests.cs). Remove the entry when the call works across supported runtimes. A target missing on just one patch or OS belongs in the compatibility report.
 

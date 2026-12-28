@@ -17,11 +17,10 @@ public class KnownFailureTests
     }
 
     [Fact]
-    public void Index_field_and_method_fail_to_bind()
+    public void Index_field_fails_to_bind()
     {
         var index = Index.FromEnd(3);
         Assert.Throws<BadImageFormatException>(() => index.p_value);
-        Assert.Throws<BadImageFormatException>(() => index.p_ToStringFromEnd());
     }
 
     [Fact]
@@ -48,7 +47,6 @@ public class KnownFailureTests
             .Order(StringComparer.Ordinal);
 
         Assert.Equal([
-            "Index_PrivateExtensions.p_ToStringFromEnd",
             "Index_PrivateExtensions.p_value",
             "KeyValuePair_2_PrivateExtensions.p_key",
             "KeyValuePair_2_PrivateExtensions.p_value",

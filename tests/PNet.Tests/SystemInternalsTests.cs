@@ -6,6 +6,15 @@ namespace PNet.Tests;
 
 public class SystemInternalsTests
 {
+    [Theory]
+    [InlineData(0, "^0")]
+    [InlineData(3, "^3")]
+    [InlineData(int.MaxValue, "^2147483647")]
+    public void Index_formats_from_end_offsets(int offset, string expected)
+    {
+        Assert.Equal(expected, Index.FromEnd(offset).p_ToStringFromEnd());
+    }
+
     [Fact]
     public void Version_components_match_public_properties()
     {

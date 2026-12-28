@@ -73,7 +73,7 @@ internal static class ExtensionEmitter
                 if (HasKnownBindingFailure(type, member))
                     sb.Append("        ").AppendLine(StructReceiverWarning);
 
-                EmitInstanceWrapper(sb, member, accessorPrefix);
+                EmitInstanceWrapper(sb, member, type, accessorPrefix);
             }
 
             sb.AppendLine("    }");
@@ -104,11 +104,22 @@ internal static class ExtensionEmitter
         (type.Namespace, type.TypeName, type.ArityCount, member.Kind, member.Name, member.ReturnTypeSignature) is
             ("System", "TimeSpan", 0, MemberKind.InstanceField, "_ticks", "global::System.Int64") or
             ("System", "Index", 0, MemberKind.InstanceField, "_value", "global::System.Int32") or
-            ("System", "Index", 0, MemberKind.InstanceMethod, "ToStringFromEnd", "global::System.String") or
             ("System.Collections.Generic", "KeyValuePair", 2, MemberKind.InstanceField, "key", "TKey") or
             ("System.Collections.Generic", "KeyValuePair", 2, MemberKind.InstanceField, "value", "TValue");
 
-    private static void EmitInstanceWrapper(StringBuilder sb, MemberModel member, string accessorPrefix)
+    // This method can borrow the wrapper's copy. A ref-returning field cannot
+    // safely return a reference to that copy.
+    private static string MethodReceiverModifier(TypeModel type, MemberModel member) =>
+        type is { Namespace: "System", TypeName: "Index", ArityCount: 0 } &&
+        member is
+        {
+            Kind: MemberKind.InstanceMethod, Name: "ToStringFromEnd",
+            Parameters.Count: 0, MethodTypeParameters.Count: 0,
+            ReturnTypeSignature: "global::System.String", ReturnsByRef: false
+        }
+            ? "ref " : "";
+
+    private static void EmitInstanceWrapper(StringBuilder sb, MemberModel member, TypeModel type, string accessorPrefix)
     {
         var accessorName = accessorPrefix + AccessorName(member);
 
@@ -123,7 +134,7 @@ internal static class ExtensionEmitter
         // Instance method
         var returnPrefix = member.IsVoidReturn() ? "void" : (member.ReturnsByRef ? "ref " : "") + member.ReturnTypeSignature;
         var wrapperParams = FormatParams(member, includeSelf: false);
-        var callArgs = FormatCallArgs(member, "@this");
+        var callArgs = FormatCallArgs(member, MethodReceiverModifier(type, member) + "@this");
 
         sb.Append("        ").Append(Inlining).AppendLine();
         sb.Append("        public ");
@@ -205,7 +216,7 @@ internal static class ExtensionEmitter
                     var returnPrefix = member.IsVoidReturn() ? "void" : (member.ReturnsByRef ? "ref " : "") + member.ReturnTypeSignature;
                     sb.Append(returnPrefix).Append(' ').Append(accessorName);
                     EmitGenericClause(sb, member.MethodTypeParameters);
-                    sb.Append('(').Append(targetDisplay).Append(" @this");
+                    sb.Append('(').Append(MethodReceiverModifier(type, member)).Append(targetDisplay).Append(" @this");
                     AppendParams(sb, member, leadingComma: true);
                     sb.AppendLine(");");
                 }
