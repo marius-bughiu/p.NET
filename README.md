@@ -169,15 +169,53 @@ On NuGet 1.0.0, `Index.FromEnd(3).p_ToStringFromEnd()` throws `BadImageFormatExc
 
 ### PNET0001 (unreleased)
 
-These four field wrappers throw `BadImageFormatException` on macOS Arm64 .NET 10.0.5, 10.0.10 and 10.0.16, even though their targets exist. The generated accessor passes the struct by value. [UnsafeAccessor requires a `ref` receiver](https://learn.microsoft.com/en-us/dotnet/api/system.runtime.compilerservices.unsafeaccessorattribute?view=net-10.0#remarks). Returning a reference to a field of the wrapper's local copy would be unsafe. Builds from source warn at the call site. NuGet 1.0.0 has the same failures without the warning.
+When you recompile against a source build, **PNET0001** flags calls to seven field wrappers known to throw `BadImageFormatException`. With `TreatWarningsAsErrors=true` or `WarningsAsErrors=PNET0001`, those calls fail the build.
 
-| Wrapper | Public alternative |
+**NuGet 1.0.0** emits no PNET0001. You can use these public .NET APIs without upgrading p.NET.
+
+| Field wrapper | Public read |
 |---|---|
-| `TimeSpan.p_ticks` | `Ticks` |
-| `Index.p_value` | `Value` and `IsFromEnd` for the logical position and direction |
-| `KeyValuePair<TKey,TValue>.p_key` and `.p_value` | `Key` and `Value` |
+| `TimeSpan.p_ticks` | `duration.Ticks` |
+| `Index.p_value` | `(index.Value, index.IsFromEnd)` for the logical position and direction |
+| `KeyValuePair<TKey,TValue>.p_key` | `pair.Key` |
+| `KeyValuePair<TKey,TValue>.p_value` | `pair.Value` |
+| `DictionaryEntry.p_key` | `entry.Key` |
+| `DictionaryEntry.p_value` | `entry.Value` |
+| `ImmutableArray<T>.p_array` | `items.AsSpan()` for a read-only view or `items.AsSpan().ToArray()` for a separate copy |
 
-Build the [compile-only sample](samples/PNet.Samples.Warnings/Warnings.cs) with `dotnet build samples/PNet.Samples.Warnings -c Release`. Expect four PNET0001 warnings and none for index formatting or the list and node reads. To suppress just this ID in a reproduction, surround the affected lines with `#pragma warning disable PNET0001` and `#pragma warning restore PNET0001`. Suppression leaves the runtime failure unchanged.
+Try the collection reads in a .NET 10 console app. Changing an element in the copy leaves the initialized immutable array and its view unchanged.
+
+```csharp
+using System;
+using System.Collections;
+using System.Collections.Immutable;
+
+var entry = new DictionaryEntry("item", 23);
+Console.WriteLine($"{entry.Key} = {entry.Value}"); // item = 23
+
+var items = ImmutableArray.Create(7, 23);
+ReadOnlySpan<int> view = items.AsSpan();
+int[] copy = items.AsSpan().ToArray();
+copy[0] = 42;
+Console.WriteLine($"{view[0]} {copy[0]}"); // 7 42
+```
+
+The fields exist, but the wrappers pass the struct by value. [UnsafeAccessor requires a `ref` receiver](https://learn.microsoft.com/en-us/dotnet/api/system.runtime.compilerservices.unsafeaccessorattribute?view=net-10.0#remarks). Returning a reference to a field of the wrapper's local copy would be unsafe.
+
+- The four `TimeSpan`, `Index` and `KeyValuePair` failures were reproduced on macOS Arm64 with .NET 10.0.5, 10.0.10 and 10.0.16.
+- The three `DictionaryEntry` and `ImmutableArray<T>` failures were reproduced locally on .NET 10.0.9, 10.0.10 and 10.0.15.
+
+The [compile-only sample](samples/PNet.Samples.Warnings/Warnings.cs) references the source project and sits outside the solution. From the repository root, build the library first. Then recompile only the sample to isolate its diagnostics.
+
+```sh
+dotnet build src/PNet -c Release
+dotnet build samples/PNet.Samples.Warnings -c Release --no-dependencies --no-incremental
+dotnet build samples/PNet.Samples.Warnings -c Release --no-dependencies --no-incremental -p:TreatWarningsAsErrors=true
+```
+
+Expect seven PNET0001 warnings in `Warnings.cs`. The last command deliberately fails with the same seven diagnostics as errors. The public alternatives, index formatting, list and node reads stay warning-free.
+
+To suppress just this ID in a reproduction, surround the affected lines with `#pragma warning disable PNET0001` and `#pragma warning restore PNET0001`. Suppression leaves the runtime failure unchanged.
 
 Each warning needs a [reproducing test](tests/PNet.Tests/KnownFailureTests.cs). Remove the entry when the call works across supported runtimes. A target missing on just one patch or OS belongs in the compatibility report.
 
@@ -229,12 +267,16 @@ using System;
 using System.Reflection;
 using static System.Reflection.BindingFlags;
 using PNet.System;
+using PNet.System.Collections;
 using PNet.System.Collections.Generic;
+using PNet.System.Collections.Immutable;
 
 Show("List<T>", typeof(List_1_PrivateExtensions));
 Show("TimeSpan", typeof(TimeSpan_PrivateExtensions));
 Show("Index", typeof(Index_PrivateExtensions));
 Show("KeyValuePair<TKey,TValue>", typeof(KeyValuePair_2_PrivateExtensions));
+Show("DictionaryEntry", typeof(DictionaryEntry_PrivateExtensions));
+Show("ImmutableArray<T>", typeof(ImmutableArray_1_PrivateExtensions));
 
 static void Show(string receiver, Type container)
 {
@@ -322,8 +364,11 @@ src/
   PNet/               # the shipping library (net10.0) — only DLL in the package
 tests/
   PNet.Tests/         # xUnit tests over the generated extensions vs real BCL types
+  PNet.Compatibility/ # compare generated signatures and runtime targets
 samples/
-  PNet.Samples.Basic/ # 30-second demo
+  PNet.Samples.Basic/       # 30-second demo
+  PNet.Samples.Diagnostics/ # standalone demo using NuGet 1.0.0
+  PNet.Samples.Warnings/    # compile-only PNET0001 examples using the source build
 ```
 
 ## Safety
