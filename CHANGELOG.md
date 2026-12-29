@@ -8,9 +8,11 @@ The compatibility check now compares the Windows release surface and the runtime
 
 In 1.0.0, `Index.FromEnd(3).p_ToStringFromEnd()` throws `BadImageFormatException`. It now returns `^3` and no longer triggers the PNET0001 warning added in source builds. Only the private method accessor takes the receiver by `ref`. The public extension still takes `Index` by value, so existing callers can use the updated DLL without recompiling.
 
-### Compiler warning for four failing field wrappers
+### PNET0001 now covers seven failing field wrappers
 
-Recompiling calls to `TimeSpan.p_ticks`, `Index.p_value`, `KeyValuePair<TKey,TValue>.p_key` or `.p_value` now produces [PNET0001](README.md#pnet0001-unreleased). Builds that treat warnings as errors can fail. The warning flags the existing struct binding failure. The field signatures and runtime behavior are unchanged.
+Source builds now warn on `DictionaryEntry.p_key`, `DictionaryEntry.p_value` and `ImmutableArray<T>.p_array` in addition to `TimeSpan.p_ticks`, `Index.p_value` and both `KeyValuePair<TKey,TValue>` fields (`p_key` and `p_value`). Recompiling these calls with warnings treated as errors fails the build. The signatures and runtime failures are unchanged.
+
+NuGet 1.0.0 emits no PNET0001. You can already read `entry.Key` and `entry.Value`. For an initialized immutable array, use `items.AsSpan()` for a read-only view or `items.AsSpan().ToArray()` for a separate copy. See the [public alternatives and tested runtimes](README.md#pnet0001-unreleased).
 
 ### Generic collection binding
 

@@ -9,9 +9,9 @@ internal static class ExtensionEmitter
 {
     private const string Inlining = "[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]";
 
-    private static string StructReceiverWarning(string suggestion) =>
+    private static string StructReceiverWarning(string versions, string suggestion) =>
         "[global::System.Obsolete(\"This wrapper passes a struct by value, but UnsafeAccessor requires ref. " +
-        $"It throws BadImageFormatException on .NET 10.0.5, 10.0.10 and 10.0.16. {suggestion}\", DiagnosticId = \"PNET0001\")]";
+        $"It throws BadImageFormatException on .NET {versions}. {suggestion}\", DiagnosticId = \"PNET0001\")]";
 
     public static (string Source, int WrapperCount) Emit(TypeModel type)
     {
@@ -71,8 +71,8 @@ internal static class ExtensionEmitter
 
             foreach (var member in instanceMembers)
             {
-                if (KnownBindingFailureSuggestion(type, member) is { } suggestion)
-                    sb.Append("        ").AppendLine(StructReceiverWarning(suggestion));
+                if (KnownBindingFailureWarning(type, member) is { } warning)
+                    sb.Append("        ").AppendLine(warning);
 
                 EmitInstanceWrapper(sb, member, type, accessorPrefix);
             }
@@ -100,20 +100,31 @@ internal static class ExtensionEmitter
 
     // Keep this list in sync with KnownFailureTests. A runtime-specific missing
     // target in the compatibility report is insufficient evidence for a warning.
-    private static string? KnownBindingFailureSuggestion(TypeModel type, MemberModel member)
+    private static string? KnownBindingFailureWarning(TypeModel type, MemberModel member)
     {
         if (member.Parameters.Count != 0) return null;
+
+        const string originalVersions = "10.0.5, 10.0.10 and 10.0.16";
+        const string collectionVersions = "10.0.9, 10.0.10 and 10.0.15";
 
         return (type.Namespace, type.TypeName, type.ArityCount, member.Kind, member.Name, member.ReturnTypeSignature) switch
         {
             ("System", "TimeSpan", 0, MemberKind.InstanceField, "_ticks", "global::System.Int64") =>
-                "Read TimeSpan.Ticks as `duration.Ticks`.",
+                StructReceiverWarning(originalVersions, "Read TimeSpan.Ticks as `duration.Ticks`."),
             ("System", "Index", 0, MemberKind.InstanceField, "_value", "global::System.Int32") =>
-                "Read Index.Value and Index.IsFromEnd as `(index.Value, index.IsFromEnd)` for the logical position and direction.",
+                StructReceiverWarning(originalVersions,
+                    "Read Index.Value and Index.IsFromEnd as `(index.Value, index.IsFromEnd)` for the logical position and direction."),
             ("System.Collections.Generic", "KeyValuePair", 2, MemberKind.InstanceField, "key", "TKey") =>
-                "Read KeyValuePair.Key as `pair.Key`.",
+                StructReceiverWarning(originalVersions, "Read KeyValuePair.Key as `pair.Key`."),
             ("System.Collections.Generic", "KeyValuePair", 2, MemberKind.InstanceField, "value", "TValue") =>
-                "Read KeyValuePair.Value as `pair.Value`.",
+                StructReceiverWarning(originalVersions, "Read KeyValuePair.Value as `pair.Value`."),
+            ("System.Collections", "DictionaryEntry", 0, MemberKind.InstanceField, "_key", "global::System.Object") =>
+                StructReceiverWarning(collectionVersions, "Read DictionaryEntry.Key as `entry.Key`."),
+            ("System.Collections", "DictionaryEntry", 0, MemberKind.InstanceField, "_value", "global::System.Object") =>
+                StructReceiverWarning(collectionVersions, "Read DictionaryEntry.Value as `entry.Value`."),
+            ("System.Collections.Immutable", "ImmutableArray", 1, MemberKind.InstanceField, "array", "T[]") =>
+                StructReceiverWarning(collectionVersions,
+                    "Use `items.AsSpan()` for a read-only view or `items.AsSpan().ToArray()` for a copy."),
             _ => null
         };
     }

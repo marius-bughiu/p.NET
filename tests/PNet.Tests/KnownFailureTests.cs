@@ -1,6 +1,10 @@
+using System.Collections;
+using System.Collections.Immutable;
 using System.Reflection;
 using PNet.System;
+using PNet.System.Collections;
 using PNet.System.Collections.Generic;
+using PNet.System.Collections.Immutable;
 using Xunit;
 
 namespace PNet.Tests;
@@ -30,15 +34,46 @@ public class KnownFailureTests
         Assert.Throws<BadImageFormatException>(() => pair.p_key);
         Assert.Throws<BadImageFormatException>(() => pair.p_value);
     }
+
+    [Fact]
+    public void DictionaryEntry_fields_fail_to_bind()
+    {
+        var entry = new DictionaryEntry("item", 23);
+        Assert.Throws<BadImageFormatException>(() => entry.p_key);
+        Assert.Throws<BadImageFormatException>(() => entry.p_value);
+        Assert.Equal("item", entry.Key);
+        Assert.Equal(23, entry.Value);
+    }
+
+    [Fact]
+    public void ImmutableArray_field_fails_to_bind_for_value_and_reference_elements()
+    {
+        var items = ImmutableArray.Create(7, 23);
+        var words = ImmutableArray.Create("first", "second");
+        Assert.Throws<BadImageFormatException>(() => items.p_array);
+        Assert.Throws<BadImageFormatException>(() => words.p_array);
+
+        var copy = items.AsSpan().ToArray();
+        copy[0] = 42;
+        Assert.Equal(7, items.AsSpan()[0]);
+        Assert.Equal("first", words.AsSpan()[0]);
+    }
 #pragma warning restore PNET0001
 
+    private const string OriginalVersions = "10.0.5, 10.0.10 and 10.0.16";
+    private const string CollectionVersions = "10.0.9, 10.0.10 and 10.0.15";
+
     [Theory]
-    [InlineData(typeof(TimeSpan_PrivateExtensions), "p_ticks", "Read TimeSpan.Ticks as `duration.Ticks`.")]
-    [InlineData(typeof(Index_PrivateExtensions), "p_value",
+    [InlineData(typeof(TimeSpan_PrivateExtensions), "p_ticks", OriginalVersions, "Read TimeSpan.Ticks as `duration.Ticks`.")]
+    [InlineData(typeof(Index_PrivateExtensions), "p_value", OriginalVersions,
         "Read Index.Value and Index.IsFromEnd as `(index.Value, index.IsFromEnd)` for the logical position and direction.")]
-    [InlineData(typeof(KeyValuePair_2_PrivateExtensions), "p_key", "Read KeyValuePair.Key as `pair.Key`.")]
-    [InlineData(typeof(KeyValuePair_2_PrivateExtensions), "p_value", "Read KeyValuePair.Value as `pair.Value`.")]
-    public void Warning_suggests_the_matching_public_read(Type extensions, string member, string suggestion)
+    [InlineData(typeof(KeyValuePair_2_PrivateExtensions), "p_key", OriginalVersions, "Read KeyValuePair.Key as `pair.Key`.")]
+    [InlineData(typeof(KeyValuePair_2_PrivateExtensions), "p_value", OriginalVersions, "Read KeyValuePair.Value as `pair.Value`.")]
+    [InlineData(typeof(DictionaryEntry_PrivateExtensions), "p_key", CollectionVersions, "Read DictionaryEntry.Key as `entry.Key`.")]
+    [InlineData(typeof(DictionaryEntry_PrivateExtensions), "p_value", CollectionVersions, "Read DictionaryEntry.Value as `entry.Value`.")]
+    [InlineData(typeof(ImmutableArray_1_PrivateExtensions), "p_array", CollectionVersions,
+        "Use `items.AsSpan()` for a read-only view or `items.AsSpan().ToArray()` for a copy.")]
+    public void Warning_suggests_the_matching_public_read(Type extensions, string member, string versions, string suggestion)
     {
         var property = Assert.Single(extensions.GetNestedTypes().SelectMany(t => t.GetProperties()),
             p => p.Name == member);
@@ -47,7 +82,7 @@ public class KnownFailureTests
         Assert.Equal("PNET0001", warning.DiagnosticId);
         Assert.False(warning.IsError);
         Assert.Equal("This wrapper passes a struct by value, but UnsafeAccessor requires ref. " +
-            "It throws BadImageFormatException on .NET 10.0.5, 10.0.10 and 10.0.16. " + suggestion, warning.Message);
+            $"It throws BadImageFormatException on .NET {versions}. {suggestion}", warning.Message);
     }
 
     [Fact]
@@ -65,6 +100,9 @@ public class KnownFailureTests
             .Order(StringComparer.Ordinal);
 
         Assert.Equal([
+            "DictionaryEntry_PrivateExtensions.p_key",
+            "DictionaryEntry_PrivateExtensions.p_value",
+            "ImmutableArray_1_PrivateExtensions.p_array",
             "Index_PrivateExtensions.p_value",
             "KeyValuePair_2_PrivateExtensions.p_key",
             "KeyValuePair_2_PrivateExtensions.p_value",
