@@ -1,7 +1,17 @@
 <Project>
 
-  <ItemGroup Condition="'$(IsPackable)' == 'true' and Exists('$(MSBuildThisFileDirectory)README.md')">
-    <None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="\" Visible="false" />
+  <ItemGroup Condition="'$(IsPackable)' == 'true'">
+    <None Include="$(IntermediateOutputPath)pack/README.md" Pack="true" PackagePath="\" Visible="false" />
   </ItemGroup>
+
+  <!-- GenerateNuspec's dependencies include MinVer, even when packing without a build. -->
+  <Target Name="WritePackageReadme" BeforeTargets="GenerateNuspec" Condition="'$(IsPackable)' == 'true'">
+    <PropertyGroup>
+      <_ReadmeTemplate>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/PackageReadme.md'))</_ReadmeTemplate>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(IntermediateOutputPath)pack/README.md"
+                      Lines="$(_ReadmeTemplate.Replace('@VERSION@', '$(PackageVersion)'))"
+                      Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
 
 </Project>
