@@ -247,7 +247,7 @@ your code  ── using PNet.System.Collections.Generic;
 
 ## Naming rule
 
-For a generated member, strip **one** leading underscore if present, then prefix `p_`. These examples are for `List<T>`.
+To find a wrapper's base name, strip **one** leading underscore if another character follows, then prefix `p_`. These examples are for `List<T>`.
 
 | Original member | Extension |
 |---|---|
@@ -256,7 +256,9 @@ For a generated member, strip **one** leading underscore if present, then prefix
 | `_version`     | `p_version` |
 | `Grow`         | `p_Grow` |
 
-Type `list.p_` in IntelliSense or [check an installed wrapper](#check-an-installed-wrapper) to see which names your package declares.
+The generator assigns unique names per receiver, even for overloaded methods. The first member scanned gets the base name. If that name is taken, the generator tries `_1`, `_2`, and so on until it finds a free name. The suffix depends on scan order and can change between builds. It doesn't encode parameter types or count.
+
+Type `list.p_` in IntelliSense or [check an installed wrapper](#check-an-installed-wrapper). To [choose an overload](#choose-an-overload), match the parameter types in order and use the exact name shown by your installed version.
 
 ### Check an installed wrapper
 
@@ -264,13 +266,16 @@ In the [restored .NET 10 console app](#install), replace `Program.cs` with this 
 
 ```csharp
 using System;
+using System.Linq;
 using System.Reflection;
 using static System.Reflection.BindingFlags;
 using PNet.System;
 using PNet.System.Collections;
 using PNet.System.Collections.Generic;
 using PNet.System.Collections.Immutable;
+using PNet.System.Collections.Specialized;
 
+Show("NameObjectCollectionBase", typeof(NameObjectCollectionBase_PrivateExtensions));
 Show("List<T>", typeof(List_1_PrivateExtensions));
 Show("TimeSpan", typeof(TimeSpan_PrivateExtensions));
 Show("Index", typeof(Index_PrivateExtensions));
@@ -280,21 +285,57 @@ Show("ImmutableArray<T>", typeof(ImmutableArray_1_PrivateExtensions));
 
 static void Show(string receiver, Type container)
 {
-    foreach (var group in container.GetNestedTypes(Public))
-    foreach (var member in group.GetMembers(Public | Instance | DeclaredOnly))
+    var members = container.GetNestedTypes(Public)
+        .SelectMany(group => group.GetMembers(Public | Instance | DeclaredOnly));
+    foreach (var member in members)
     {
         if (!member.Name.StartsWith("p_", StringComparison.Ordinal)) continue;
+        var parameters = member is MethodInfo method
+            ? $"({string.Join(", ", method.GetParameters().Select(p => p.ParameterType))})"
+            : "";
         var id = member.GetCustomAttribute<ObsoleteAttribute>()?.DiagnosticId;
-        Console.WriteLine($"{receiver}.{member.Name} {id ?? "-"}");
+        Console.WriteLine($"{receiver}.{member.Name}{parameters} {id ?? "-"}");
     }
 }
 ```
 
-Each line shows `receiver.name` and the diagnostic ID (`-` for none). Treat a name as absent only if the lookup completed for that receiver. Even without a warning, [runtime binding](#runtime-compatibility) remains unknown from metadata alone.
+Methods show .NET parameter types in declaration order, with `()` for no parameters. Properties keep their bare names. The last column is the diagnostic ID (`-` for none). Treat a name as absent only if the lookup completed for that receiver. Even without a warning, [runtime binding](#runtime-compatibility) remains unknown from metadata alone.
 
 - Both 1.0.0 and `main` declare `List<T>.p_size` and omit `List<T>.p_s_emptyArray`. Use `Count` for size and `Array.Empty<T>()` for an empty array.
 - `List<T>.p_items` appears without a warning in both. [#9](https://github.com/marius-bughiu/p.NET/pull/9) fixed the 1.0.0 binding failure on `main`. Prefer the [list indexer](#generic-collection-binding) for elements.
 - `TimeSpan.p_ticks` is declared and can fail on both. [#10](https://github.com/marius-bughiu/p.NET/pull/10) added the [PNET0001 warning](#pnet0001-unreleased) on `main`. Use `Ticks`.
+
+### Choose an overload
+
+Search the [listing](#check-an-installed-wrapper) for `NameObjectCollectionBase.p_BaseGet`. Compare these four signatures with yours.
+
+```text
+NameObjectCollectionBase.p_BaseGet(System.String) -
+NameObjectCollectionBase.p_BaseGet_1(System.Int32) -
+NameObjectCollectionBase.p_BaseGetAllValues() -
+NameObjectCollectionBase.p_BaseGetAllValues_1(System.Type) -
+```
+
+Here, `p_BaseGet` takes a string key and `p_BaseGet_1` takes an integer index. For all values, use `p_BaseGetAllValues` without arguments or `p_BaseGetAllValues_1` with a `System.Type`.
+
+To check your selections without calling the wrappers, add `Overloads.cs` alongside `Program.cs` and run `dotnet build -c Release --no-restore -p:TreatWarningsAsErrors=true`. The compiler checks each method against its delegate type.
+
+```csharp
+using System;
+using System.Collections.Specialized;
+using PNet.System.Collections.Specialized;
+
+internal static class Overloads
+{
+    internal static void Check(NameObjectCollectionBase items)
+    {
+        Func<string, object> byName = items.p_BaseGet;
+        Func<int, object> byIndex = items.p_BaseGet_1;
+        Func<object[]> all = items.p_BaseGetAllValues;
+        Func<Type, object[]> byType = items.p_BaseGetAllValues_1;
+    }
+}
+```
 
 ## Coverage
 
